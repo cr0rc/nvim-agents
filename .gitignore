@@ -1,0 +1,6 @@
+.DS_Store
+/nvim.log
+*.swp
+*.swo
+doc/tags
+doc/tags.local

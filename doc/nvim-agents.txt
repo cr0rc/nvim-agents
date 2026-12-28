@@ -1,0 +1,80 @@
+*nvim-agents.txt*  Launch coding agents and go to what they changed
+
+Author:  Charlie
+License: MIT (see LICENSE)
+
+==============================================================================
+SETUP                                                      *nvim-agents-setup*
+
+>lua
+    require("nvim-agents").setup({
+      agents = {
+        resume = { cmd = "claude --resume", key = "<leader>ar" },
+        aider = false, -- remove a default agent
+      },
+    })
+<
+==============================================================================
+CONFIGURATION                                             *nvim-agents-config*
+
+agents        Table of name -> agent. An agent has these fields:
+                cmd       string (run by 'shell') or list; required
+                key       normal-mode shortcut
+                cwd       working directory; default: |getcwd()|
+                env       table of environment variables
+                position  "right", "left", "top", "bottom" or "float"
+                size      fraction of the editor, or columns/rows
+terminal      Default { position = "right", size = 0.4 }.
+keys          pick, changes, next, prev, diff, hide. false disables a key.
+track         enable, max_file_size, max_untracked, timeout.
+auto_reload   Reload unmodified buffers while an agent runs. Default true.
+
+==============================================================================
+COMMANDS                                                *nvim-agents-commands*
+
+[name] defaults to the current project's session that was used last.
+
+:NvimAgents [name]                                               *:NvimAgents*
+    Launch, focus or hide an agent. Without a name, choose one.
+
+:NvimAgentsChanges[!] [name]                              *:NvimAgentsChanges*
+    List changes in the |quickfix| window. With !, choose a session, including
+    finished ones.
+
+:NvimAgentsNext [name]                                       *:NvimAgentsNext*
+:NvimAgentsPrev [name]                                       *:NvimAgentsPrev*
+    Go to the next or previous change, across files. Wraps around.
+
+:NvimAgentsDiff[!] [name]                                    *:NvimAgentsDiff*
+    Compare the current file with its state before the agent, in a new tab.
+    With !, show all changes as one patch.
+
+:NvimAgentsReset [name]                                     *:NvimAgentsReset*
+    Mark the changes so far as reviewed.
+
+==============================================================================
+LUA API                                                      *nvim-agents-api*
+
+require("nvim-agents")
+    .register(name, agent)          add or replace an agent
+    .unregister(name)
+    .toggle(name)                   launch, focus or hide
+    .pick()
+    .changes(name, { pick = bool })
+    .next(name)  .prev(name)
+    .diff(name, { all = bool })
+    .reset(name)
+
+==============================================================================
+TRACKING                                                *nvim-agents-tracking*
+
+The folder is recorded just before the agent starts and compared with its state
+when a command asks for changes. Files saved from this Neovim are left out.
+Anything else that writes to the folder in the meantime is listed as well, so
+two agents running in the same folder see each other's changes.
+
+Not tracked: files ignored by Git, untracked files over track.max_file_size,
+files outside the project, and the home directory. The history is lost when
+Neovim exits.
+
+ vim:tw=78:ts=8:ft=help:norl:
