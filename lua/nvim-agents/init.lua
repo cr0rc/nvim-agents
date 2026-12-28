@@ -59,25 +59,51 @@ function M.unregister(name)
 end
 
 --- Launch, focus or hide an agent.
-function M.toggle(name)
-  terminal.toggle(name)
+function M.toggle(name, args)
+  terminal.toggle(name, args)
 end
 
 --- Choose an agent to launch.
 function M.pick()
-  local running = {}
-  for _, s in ipairs(terminal.sessions) do
-    running[s.name] = running[s.name] or s.state == "running"
-  end
-  vim.ui.select(names(), {
-    prompt = "Agent",
-    format_item = function(name)
-      return name .. (running[name] and " (running)" or "")
-    end,
-  }, function(name)
-    if name then
-      M.toggle(name)
+  local items = {}
+  for _, name in ipairs(names()) do
+    local agent = config.options.agents[name]
+    local cwd = terminal.working_dir(agent)
+    local label = name
+    for _, s in ipairs(terminal.sessions) do
+      if s.name == name and s.cwd == cwd and s.state ~= "ended" then
+        label = name .. " (" .. s.state .. ")"
+        break
+      end
     end
+    items[#items + 1] = { name = name, label = label, resume_args = label == name and agent.resume_args }
+  end
+  vim.ui.select(items, {
+    prompt = "Agent",
+    format_item = function(item)
+      return item.label
+    end,
+  }, function(item)
+    if not item then
+      return
+    end
+    if not item.resume_args then
+      return M.toggle(item.name)
+    end
+    async.run(function()
+      local agent = config.options.agents[item.name]
+      if not agent then return end
+      local cwd = terminal.working_dir(agent)
+      local history = require("nvim-agents.history")
+      if not history.exists(item.name, agent, cwd) then
+        return M.toggle(item.name)
+      end
+      vim.ui.select({ "Start agent", "Resume last session" }, { prompt = item.name }, function(_, index)
+        if index then
+          M.toggle(item.name, index == 2 and item.resume_args or nil)
+        end
+      end)
+    end)
   end)
 end
 
@@ -132,21 +158,24 @@ end
 local function setup_commands()
   local function command(suffix, desc, fn, bang)
     vim.api.nvim_create_user_command("NvimAgents" .. suffix, function(o)
-      fn(o.fargs[1], o.bang)
+      fn(o.fargs[1], o.bang, vim.list_slice(o.fargs, 2))
     end, {
-      nargs = "?",
+      nargs = suffix == "" and "*" or "?",
       bang = bang or false,
       desc = desc,
-      complete = function(lead)
+      complete = function(lead, line, pos)
+        if suffix == "" and line:sub(1, pos):match("NvimAgents%s+%S+%s") then
+          return {}
+        end
         return vim.tbl_filter(function(name)
           return vim.startswith(name, lead)
         end, names())
       end,
     })
   end
-  command("", "Launch, focus or hide an agent", function(name)
+  command("", "Launch, focus or hide an agent", function(name, _, args)
     if name then
-      M.toggle(name)
+      M.toggle(name, args)
     else
       M.pick()
     end

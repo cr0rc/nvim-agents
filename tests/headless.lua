@@ -135,6 +135,57 @@ test("registration and shortcuts", function()
 end)
 
 local root = project("app")
+test("agent picker offers normal launch and resume for the current directory", function()
+  local select, toggle = vim.ui.select, agents.toggle
+  local choice, index, picked = "pi", 2, nil
+  local pi = require("nvim-agents.config").options.agents.pi
+  local agent_dir = tmp .. "/pi-history"
+  pi.env = { PI_CODING_AGENT_DIR = agent_dir }
+  local picker_cwd = vim.uv.fs_realpath(vim.fn.getcwd())
+  local session_file = agent_dir .. "/sessions/--" .. picker_cwd:sub(2):gsub("/", "-") .. "--/test.jsonl"
+  local prompts = 0
+  vim.ui.select = function(items, opts, accept)
+    if opts.prompt ~= "Agent" then
+      prompts = prompts + 1
+      eq("pi", choice)
+      eq({ "Start agent", "Resume last session" }, items)
+      return accept(items[index], index)
+    end
+    local labels = {}
+    local seen = {}
+    for _, item in ipairs(items) do
+      assert(not seen[item.name])
+      seen[item.name] = true
+      labels[opts.format_item(item)] = item
+    end
+    assert(labels.fake and not labels["fake (resume last session)"])
+    if choice == "pi (running)" then assert(not labels["pi (resume last session)"]) end
+    accept(assert(labels[choice]))
+  end
+  agents.toggle = function(name, args) picked = { name, args } end
+  local session = { name = "pi", cwd = root, state = "running" }
+  table.insert(terminal.sessions, session)
+  agents.pick()
+  eq({ "pi" }, picked)
+  eq(0, prompts)
+  write(session_file, { vim.json.encode({ type = "session", cwd = picker_cwd }) })
+  vim.cmd.NvimAgents()
+  eq({ "pi", { "--continue" } }, picked)
+  index = 1
+  agents.pick()
+  eq({ "pi" }, picked)
+  picked, index = nil, nil
+  agents.pick()
+  eq(nil, picked)
+  session.cwd = vim.uv.fs_realpath(vim.fn.getcwd())
+  choice = "pi (running)"
+  agents.pick()
+  eq({ "pi" }, picked)
+  table.remove(terminal.sessions)
+  pi.env = nil
+  vim.ui.select, agents.toggle = select, toggle
+end)
+
 test("launch, hide, show and focus with the shortcut", function()
   vim.cmd.cd(root)
   vim.cmd.edit("a.txt")
@@ -316,6 +367,23 @@ test("launches a relative executable in its configured working directory", funct
   end
 end)
 
+test("passes default and one-off launch arguments literally", function()
+  local dir = tmp .. "/arguments"
+  write(dir .. "/runner", { "#!/bin/sh", 'printf "%s\\n" "$@" > received', 'read -r line' })
+  assert(vim.fn.setfperm(dir .. "/runner", "rwx------") == 1)
+  for _, cmd in ipairs({ "./runner", { "./runner" } }) do
+    agents.register("arguments", { cwd = dir, cmd = cmd, args = { "--default" } })
+    vim.cmd([[NvimAgents arguments resume --last two\ words $HOME]])
+    wait("arguments recorded", function() return vim.uv.fs_stat(dir .. "/received") end)
+    eq({ "--default", "resume", "--last", "two words", "$HOME" }, vim.fn.readfile(dir .. "/received"))
+    local s = terminal.active
+    vim.cmd("NvimAgents arguments --continue")
+    assert(messages[#messages]:find("already has a terminal", 1, true))
+    quit(s)
+    vim.fn.delete(dir .. "/received")
+  end
+end)
+
 test("folders without Git, worktrees and subdirectories", function()
   local plain = tmp .. "/plain"
   write(plain .. "/p.txt", { "p" })
@@ -359,6 +427,27 @@ test("window positions", function()
     local s = launch("pos")
     local config = vim.api.nvim_win_get_config(0)
     eq(position == "float" and "editor" or "", config.relative)
+    local win = vim.api.nvim_get_current_win()
+    local measure = (position == "top" or position == "bottom") and vim.api.nvim_win_get_height
+      or vim.api.nvim_win_get_width
+    local initial = measure(win)
+    press("<F7>")
+    assert(measure(win) < initial)
+    press("<F8>")
+    eq(initial, measure(win))
+    press("<F9>")
+    eq(s.buf, vim.api.nvim_get_current_buf())
+    eq(vim.o.columns, vim.api.nvim_win_get_width(0))
+    eq(vim.o.lines - vim.o.cmdheight, vim.api.nvim_win_get_height(0))
+    press("<F9>")
+    eq(win, vim.api.nvim_get_current_win())
+    eq(s.buf, vim.api.nvim_get_current_buf())
+    eq(initial, measure(win))
+    press("<F9>")
+    press("<C-q>")
+    eq({}, vim.fn.win_findbuf(s.buf))
+    agents.toggle("pos")
+    eq(s.buf, vim.api.nvim_get_current_buf())
     quit(s)
   end
 end)

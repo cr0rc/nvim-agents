@@ -3,6 +3,9 @@ local M = {}
 
 ---@class nvim_agents.Agent
 ---@field cmd string|string[] command to run (a string goes through 'shell')
+---@field args? string[] default arguments appended when launching the agent
+---@field resume_args? string[]|false extra arguments for the picker's resume action
+---@field has_session? fun(cwd: string): boolean checks for resumable history
 ---@field key? string|false normal-mode shortcut to launch, focus or hide it
 ---@field cwd? string working directory (default: Neovim's current directory)
 ---@field env? table<string, string> extra environment variables
@@ -13,14 +16,14 @@ M.defaults = {
   -- Registered agents. Set one to false to remove it, or add your own.
   ---@type table<string, nvim_agents.Agent|string|false>
   agents = {
-    claude = { cmd = "claude", key = "<leader>ac" },
-    codex = { cmd = "codex", key = "<leader>ax" },
-    opencode = { cmd = "opencode", key = "<leader>ao" },
-    gemini = { cmd = "gemini", key = "<leader>ag" },
-    aider = { cmd = "aider" },
-    copilot = { cmd = "copilot" },
-    cursor = { cmd = "cursor-agent" },
-    pi = { cmd = "pi" },
+    claude = { cmd = "claude", key = "<leader>ac", resume_args = { "--continue" } },
+    codex = { cmd = "codex", key = "<leader>ax", resume_args = { "resume", "--last" } },
+    opencode = { cmd = "opencode", key = "<leader>ao", resume_args = { "--continue" } },
+    gemini = { cmd = "gemini", key = "<leader>ag", resume_args = { "--resume", "latest" } },
+    aider = { cmd = "aider", resume_args = { "--restore-chat-history" } },
+    copilot = { cmd = "copilot", resume_args = { "--continue" } },
+    cursor = { cmd = "cursor-agent", resume_args = { "resume" } },
+    pi = { cmd = "pi", resume_args = { "--continue" } },
   },
 
   -- Terminal window; every agent can override these.
@@ -34,6 +37,9 @@ M.defaults = {
     prev = "<leader>ap",
     diff = "<leader>ad",
     hide = "<C-q>", -- inside the agent terminal
+    grow = "<F8>",
+    shrink = "<F7>",
+    fullscreen = "<F9>",
   },
 
   track = {

@@ -20,12 +20,19 @@ CONFIGURATION                                             *nvim-agents-config*
 agents        Table of name -> agent. An agent has these fields:
                 cmd       string (run by 'shell') or list; required
                 key       normal-mode shortcut
+                args      list of default CLI arguments
+                resume_args  arguments for "Resume last session" after selecting
+                          an agent; false skips the launch-mode prompt
+                has_session  function(cwd) returning true when resumable history
+                          exists. Overrides the built-in history check.
                 cwd       working directory; default: |getcwd()|
                 env       table of environment variables
                 position  "right", "left", "top", "bottom" or "float"
                 size      fraction of the editor, or columns/rows
 terminal      Default { position = "right", size = 0.4 }.
-keys          pick, changes, next, prev, diff, hide. false disables a key.
+keys          pick, changes, next, prev, diff, hide, shrink, grow, fullscreen.
+              Inside the terminal, F7 shrinks, F8 grows and F9 toggles full
+              editor size. Set a key to false to disable it.
 track         enable, max_file_size, max_untracked, timeout.
 auto_reload   Reload unmodified buffers while an agent runs. Default true.
 
@@ -34,8 +41,11 @@ COMMANDS                                                *nvim-agents-commands*
 
 [name] defaults to the current project's session that was used last.
 
-:NvimAgents [name]                                               *:NvimAgents*
+:NvimAgents [name [args...]]                                     *:NvimAgents*
     Launch, focus or hide an agent. Without a name, choose one.
+    Launch arguments follow the configured args. Escape spaces with a
+    backslash. Examples: :NvimAgents pi --continue
+                         :NvimAgents codex resume --last
 
 :NvimAgentsChanges[!] [name]                              *:NvimAgentsChanges*
     List changes in the |quickfix| window. With !, choose a session, including
@@ -58,7 +68,7 @@ LUA API                                                      *nvim-agents-api*
 require("nvim-agents")
     .register(name, agent)          add or replace an agent
     .unregister(name)
-    .toggle(name)                   launch, focus or hide
+    .toggle(name, args?)            launch, focus or hide; args is a string list
     .pick()
     .changes(name, { pick = bool })
     .next(name)  .prev(name)

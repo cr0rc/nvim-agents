@@ -66,6 +66,8 @@ its own terminal.
 | `<leader>ag` | `:NvimAgents gemini`        | Gemini CLI                                         |
 | `<leader>aa` | `:NvimAgents`               | Choose any registered agent                        |
 | `<C-q>`      |                             | Hide the agent, from inside its terminal           |
+| `F7` / `F8` |                             | Shrink / grow the focused agent terminal           |
+| `F9`         |                             | Toggle full editor size and restore the previous layout |
 | `<leader>al` | `:NvimAgentsChanges [name]` | List changes in the quickfix window                |
 | `<leader>an` | `:NvimAgentsNext [name]`    | Go to the next change, across files                |
 | `<leader>ap` | `:NvimAgentsPrev [name]`    | Go to the previous change                          |
@@ -75,6 +77,27 @@ its own terminal.
 |              | `:NvimAgentsReset [name]`   | Mark changes as reviewed; list only later ones     |
 
 Without a name, commands use the current project's session that you used last.
+
+In the agent picker (`<leader>aa`), selecting an agent starts it immediately
+unless the plugin finds saved session history for its working directory.
+With history, choose **Start agent** or **Resume last session**. A running
+agent opens directly. Detection uses the built-in CLIs' local storage layouts;
+Codex and OpenCode require `sqlite3` for this check. For a custom agent or
+history location, configure `resume_args` and a `has_session(cwd)` function.
+
+You can also pass the CLI's resume arguments when launching an agent:
+
+```vim
+:NvimAgents pi --continue
+:NvimAgents codex resume --last
+:NvimAgents claude --continue
+```
+
+To make an existing shortcut resume by default, set the agent's `args` in
+`setup()`, for example `agents = { pi = { args = { "--continue" } } }`.
+One-off arguments follow configured arguments. Escape spaces in a single
+argument with a backslash. If the terminal is already running, its usual
+shortcut returns to it. Resuming a CLI conversation starts a new change tracker.
 
 ## How tracking works
 
@@ -114,6 +137,9 @@ Defaults:
     prev = "<leader>ap",
     diff = "<leader>ad",
     hide = "<C-q>",
+    shrink = "<F7>",
+    grow = "<F8>",
+    fullscreen = "<F9>",
   },
   track = {
     enable = true,

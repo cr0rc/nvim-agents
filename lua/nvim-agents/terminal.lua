@@ -81,10 +81,82 @@ local function show(session)
 end
 
 local function hide(win)
+  if not vim.api.nvim_win_is_valid(win) then return end
+  local origin = vim.w[win].nvim_agents_origin
+  local buf = vim.api.nvim_win_get_buf(win)
   if not pcall(vim.api.nvim_win_close, win, true) then
     -- the last window cannot be closed
     vim.wo[win].winfixbuf = false
     vim.api.nvim_win_set_buf(win, vim.api.nvim_create_buf(true, false))
+  end
+  if origin and vim.api.nvim_win_is_valid(origin) and vim.api.nvim_win_get_buf(origin) == buf then
+    hide(origin)
+  end
+end
+
+local function full_size()
+  return { relative = "editor", row = 0, col = 0, width = vim.o.columns,
+    height = math.max(1, vim.o.lines - vim.o.cmdheight), border = "none" }
+end
+
+local function fullscreen(session)
+  local win = vim.api.nvim_get_current_win()
+  local origin = vim.w[win].nvim_agents_origin
+  if origin then
+    vim.api.nvim_win_close(win, true)
+    if vim.api.nvim_win_is_valid(origin) then vim.api.nvim_set_current_win(origin) end
+    return
+  end
+  -- Leave the split in the layout but display the PTY only in the full-size
+  -- window, so its rows and columns match the agent's visible viewport.
+  local placeholder = vim.api.nvim_create_buf(false, true)
+  vim.bo[placeholder].bufhidden = "wipe"
+  local opts = full_size()
+  opts.style = "minimal"
+  local full = vim.api.nvim_open_win(session.buf, true, opts)
+  vim.w[full].nvim_agents_origin = win
+  vim.wo[win].winfixbuf = false
+  vim.api.nvim_win_set_buf(win, placeholder)
+  vim.wo[full].winfixbuf = true
+  local resize = vim.api.nvim_create_autocmd("VimResized", {
+    callback = function() vim.api.nvim_win_set_config(full, full_size()) end,
+  })
+  vim.api.nvim_create_autocmd("WinClosed", {
+    pattern = tostring(full), once = true,
+    callback = function()
+      vim.api.nvim_del_autocmd(resize)
+      if vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == placeholder
+        and vim.api.nvim_buf_is_valid(session.buf) then
+        vim.api.nvim_win_set_buf(win, session.buf)
+        vim.wo[win].winfixbuf = true
+      end
+    end,
+  })
+end
+
+local function resize(session, direction)
+  local win = vim.api.nvim_get_current_win()
+  if vim.w[win].nvim_agents_origin then return end
+  local function adjust(size, limit)
+    return math.max(1, math.min(limit, size + direction * math.max(1, math.floor(limit / 10))))
+  end
+  local width = vim.api.nvim_win_get_width(win)
+  local height = vim.api.nvim_win_get_height(win)
+  if is_float(win) then
+    width = adjust(width, vim.o.columns - 2)
+    height = adjust(height, vim.o.lines - 2)
+    vim.api.nvim_win_set_config(win, {
+      relative = "editor", width = width, height = height,
+      col = math.max(0, math.floor((vim.o.columns - width - 2) / 2)),
+      row = math.max(0, math.floor((vim.o.lines - height - 2) / 2)),
+    })
+  else
+    local position = session.agent.position or config.options.terminal.position
+    if position == "left" or position == "right" then
+      vim.api.nvim_win_set_width(win, adjust(width, vim.o.columns))
+    else
+      vim.api.nvim_win_set_height(win, adjust(height, vim.o.lines))
+    end
   end
 end
 
@@ -226,12 +298,32 @@ local function launch(session)
       hide(vim.api.nvim_get_current_win())
     end, { buffer = session.buf, desc = "Hide agent" })
   end
+  for action, callback in pairs({
+    grow = function() resize(session, 1) end,
+    shrink = function() resize(session, -1) end,
+    fullscreen = function() fullscreen(session) end,
+  }) do
+    local lhs = config.options.keys[action]
+    if lhs then
+      vim.keymap.set({ "n", "t" }, lhs, callback, { buffer = session.buf, desc = "Agent terminal: " .. action })
+    end
+  end
   update_timer()
   vim.cmd.startinsert()
 end
 
-local function start(name, agent, cwd)
+local function start(name, agent, cwd, args)
   local cmd = agent.cmd
+  local launch_args = vim.list_extend(vim.list_slice(agent.args or {}), args or {})
+  if #launch_args > 0 then
+    if type(cmd) == "table" then
+      cmd = vim.list_extend(vim.list_slice(cmd), launch_args)
+    else
+      for _, arg in ipairs(launch_args) do
+        cmd = cmd .. " " .. vim.fn.shellescape(arg)
+      end
+    end
+  end
   local program = type(cmd) == "table" and cmd[1] or cmd:match("^%s*(%S+)")
   if program and program:find("/") and not program:match("^[/~]") and not program:match("^%a:/") then
     program = cwd .. "/" .. program
@@ -265,20 +357,27 @@ local function start(name, agent, cwd)
   end)
 end
 
+function M.working_dir(agent)
+  local dir = vim.fn.fnamemodify(vim.fn.expand(agent.cwd or vim.fn.getcwd()), ":p")
+  return uv.fs_realpath(dir), dir
+end
+
 --- Launch an agent, focus it when it is running, or hide it when it has focus.
 ---@param name string
-function M.toggle(name)
+function M.toggle(name, args)
   local agent = config.options.agents[name]
   if not agent then
     return notify("unknown agent: " .. name, vim.log.levels.ERROR)
   end
-  local dir = vim.fn.fnamemodify(vim.fn.expand(agent.cwd or vim.fn.getcwd()), ":p")
-  local cwd = uv.fs_realpath(dir)
+  local cwd, dir = M.working_dir(agent)
   if not cwd then
     return notify("no such directory: " .. dir, vim.log.levels.ERROR)
   end
   for _, session in ipairs(M.sessions) do
     if session.name == name and session.cwd == cwd then
+      if args and #args > 0 and session.state ~= "ended" then
+        return notify(name .. " already has a terminal here. Exit it before launching with arguments.")
+      end
       if session.state == "starting" then
         return
       elseif session.state == "running" then
@@ -297,7 +396,7 @@ function M.toggle(name)
       end
     end
   end
-  start(name, agent, cwd)
+  start(name, agent, cwd, args)
 end
 
 --- The session whose changes a command should show.
