@@ -451,4 +451,17 @@ test("window positions", function()
     quit(s)
   end
 end)
+test("Codex detects the embedded terminal when the host advertises graphics", function()
+  vim.cmd.cd(root)
+  local host = vim.env.KITTY_WINDOW_ID
+  vim.env.KITTY_WINDOW_ID = "42"
+  agents.register("codex", fake)
+  local s = launch("codex")
+  local output = tmp .. "/codex-terminal-env"
+  run(s, [[printf '%s\n' "$TERM_PROGRAM" "${KITTY_WINDOW_ID-unset}" > ]] .. vim.fn.shellescape(output))
+  eq({ "nvim", "unset" }, vim.fn.readfile(output))
+  eq("42", vim.env.KITTY_WINDOW_ID)
+  vim.env.KITTY_WINDOW_ID = host
+  quit(s)
+end)
 print("all passed\n")

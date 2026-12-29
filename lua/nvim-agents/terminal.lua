@@ -275,6 +275,22 @@ local function launch(session)
       end
     end),
   }
+  if session.name == "codex" then
+    -- Codex checks for the presence of Kitty and WezTerm variables even when
+    -- TERM_PROGRAM identifies another terminal. Empty strings still enable graphics.
+    local env = vim.fn.environ()
+    for _, key in ipairs({
+      "KITTY_WINDOW_ID", "WEZTERM_EXECUTABLE", "WEZTERM_VERSION", "TERM_PROGRAM_VERSION",
+      -- Let jobstart set up its normal Neovim child environment.
+      "NVIM", "NVIM_LISTEN_ADDRESS", "NVIM_LOG_FILE", "VIM", "VIMRUNTIME",
+    }) do
+      env[key] = nil
+    end
+    env.TERM_PROGRAM = "nvim"
+    env.TERM = "xterm-256color"
+    opts.clear_env = true
+    opts.env = vim.tbl_extend("force", env, agent.env or {})
+  end
   local ok, job
   if vim.fn.has("nvim-0.11") == 1 then
     opts.term = true
