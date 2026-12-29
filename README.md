@@ -32,7 +32,7 @@ These are registered by default: `claude`, `codex`, `opencode`, `gemini`, `aider
 require("nvim-agents").setup({
   agents = {
     claude = { key = "<leader>cl" },             -- change only the shortcut
-    resume = { cmd = "claude --resume", key = "<leader>ar" },
+    resume = { cmd = "claude --resume", key = "<leader>au" },
     mine = {
       cmd = { "my-agent", "--fast" },
       key = "<leader>am",
@@ -68,6 +68,8 @@ terminal shows a text label for the attachment.
 | `<leader>ao` | `:NvimAgents opencode`      | OpenCode                                           |
 | `<leader>ag` | `:NvimAgents gemini`        | Gemini CLI                                         |
 | `<leader>aa` | `:NvimAgents`               | Choose any registered agent                        |
+| `<leader>ar` | `:NvimAgentsResume`         | Continue a running or saved session in this directory |
+| `<leader>a.` | `:NvimAgentsReopen`         | Reopen the last agent terminal                     |
 | `<C-q>`      |                             | Hide the agent, from inside its terminal           |
 | `F7` / `F8` |                             | Shrink / grow the focused agent terminal           |
 | `F9`         |                             | Toggle full editor size and restore the previous layout |
@@ -135,6 +137,8 @@ Defaults:
   terminal = { position = "right", size = 0.4 },
   keys = { -- false disables a key
     pick = "<leader>aa",
+    resume = "<leader>ar",
+    reopen = "<leader>a.",
     changes = "<leader>al",
     next = "<leader>an",
     prev = "<leader>ap",

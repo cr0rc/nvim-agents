@@ -171,6 +171,12 @@ test("agent picker offers normal launch and resume for the current directory", f
   write(session_file, { vim.json.encode({ type = "session", cwd = picker_cwd }) })
   vim.cmd.NvimAgents()
   eq({ "pi", { "--continue" } }, picked)
+  picked = nil
+  local codex = require("nvim-agents.config").options.agents.codex
+  codex.has_session = function() return false end
+  press("<leader>ar")
+  eq({ "pi", { "--continue" } }, picked)
+  codex.has_session = nil
   index = 1
   agents.pick()
   eq({ "pi" }, picked)
@@ -446,7 +452,11 @@ test("window positions", function()
     press("<F9>")
     press("<C-q>")
     eq({}, vim.fn.win_findbuf(s.buf))
-    agents.toggle("pos")
+    vim.cmd.cd(tmp)
+    press("<leader>a.")
+    eq(s.job, vim.b.terminal_job_id)
+    vim.cmd.NvimAgentsReopen()
+    vim.cmd.cd(root)
     eq(s.buf, vim.api.nvim_get_current_buf())
     quit(s)
   end

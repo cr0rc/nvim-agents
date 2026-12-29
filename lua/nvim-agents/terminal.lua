@@ -311,6 +311,7 @@ local function launch(session)
   local key = config.options.keys.hide
   if key then
     vim.keymap.set({ "n", "t" }, key, function()
+      M.active = session
       hide(vim.api.nvim_get_current_win())
     end, { buffer = session.buf, desc = "Hide agent" })
   end
@@ -378,6 +379,24 @@ function M.working_dir(agent)
   return uv.fs_realpath(dir), dir
 end
 
+local function focus(session, win)
+  if win then
+    vim.api.nvim_set_current_win(win)
+  else
+    show(session)
+  end
+  vim.cmd.startinsert()
+end
+
+--- Return to the same terminal even if the working directory has changed.
+function M.reopen(session)
+  session = session or M.active
+  if not session or session.state ~= "running" then
+    return notify("no last running agent to reopen")
+  end
+  focus(session, window_of(session))
+end
+
 --- Launch an agent, focus it when it is running, or hide it when it has focus.
 ---@param name string
 function M.toggle(name, args)
@@ -401,12 +420,8 @@ function M.toggle(name, args)
         local win = window_of(session)
         if win and win == vim.api.nvim_get_current_win() then
           return hide(win)
-        elseif win then
-          vim.api.nvim_set_current_win(win)
-        else
-          show(session)
         end
-        return vim.cmd.startinsert()
+        return focus(session, win)
       elseif session.buf and vim.api.nvim_buf_is_valid(session.buf) then
         vim.api.nvim_buf_delete(session.buf, { force = true }) -- output of a failed run
       end

@@ -63,6 +63,49 @@ function M.toggle(name, args)
   terminal.toggle(name, args)
 end
 
+--- Continue a live terminal or the CLI's saved session for this directory.
+function M.resume()
+  local agents = config.options.agents
+  local function local_session(s)
+    return s and s.state ~= "ended" and agents[s.name]
+      and s.cwd == terminal.working_dir(agents[s.name])
+  end
+  local session = terminal.active
+  if not local_session(session) then
+    session = nil
+    for i = #terminal.sessions, 1, -1 do
+      if local_session(terminal.sessions[i]) then
+        session = terminal.sessions[i]
+        break
+      end
+    end
+  end
+  if session then
+    if session.state == "running" then terminal.reopen(session) end
+    return
+  end
+  async.run(function()
+    local choices = {}
+    local history = require("nvim-agents.history")
+    for _, name in ipairs(names()) do
+      local agent = agents[name]
+      if agent.resume_args and history.exists(name, agent, terminal.working_dir(agent)) then
+        choices[#choices + 1] = name
+      end
+    end
+    local function resume(name)
+      if name then M.toggle(name, agents[name].resume_args) end
+    end
+    if #choices == 0 then
+      vim.notify("nvim-agents: no saved session found for this directory")
+    elseif #choices == 1 then
+      resume(choices[1])
+    else
+      vim.ui.select(choices, { prompt = "Resume last session with" }, resume)
+    end
+  end)
+end
+
 --- Choose an agent to launch.
 function M.pick()
   local items = {}
@@ -180,6 +223,8 @@ local function setup_commands()
       M.pick()
     end
   end)
+  vim.api.nvim_create_user_command("NvimAgentsReopen", function() terminal.reopen() end, { desc = "Reopen last agent" })
+  vim.api.nvim_create_user_command("NvimAgentsResume", M.resume, { desc = "Resume last session" })
   command("Changes", "List agent changes (! to choose a session)", function(name, bang)
     M.changes(name, { pick = bang })
   end, true)
@@ -277,6 +322,8 @@ function M.setup(user)
   end
   for action, spec in pairs({
     pick = { M.pick, "Choose agent" },
+    resume = { M.resume, "Resume last session" },
+    reopen = { terminal.reopen, "Reopen last agent" },
     changes = { M.changes, "Agent changes" },
     next = { M.next, "Next agent change" },
     prev = { M.prev, "Previous agent change" },

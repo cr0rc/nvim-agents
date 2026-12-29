@@ -16,15 +16,10 @@ M.defaults = {
   -- Registered agents. Set one to false to remove it, or add your own.
   ---@type table<string, nvim_agents.Agent|string|false>
   agents = {
-    claude = { cmd = "claude", key = "<leader>ac", resume_args = { "--continue" } },
     codex = { cmd = "codex", key = "<leader>ax", resume_args = { "resume", "--last" } },
-    opencode = { cmd = "opencode", key = "<leader>ao", resume_args = { "--continue" } },
-    gemini = { cmd = "gemini", key = "<leader>ag", resume_args = { "--resume", "latest" } },
-    aider = { cmd = "aider", resume_args = { "--restore-chat-history" } },
-    copilot = { cmd = "copilot", resume_args = { "--continue" } },
-    cursor = { cmd = "cursor-agent", resume_args = { "resume" } },
     pi = {
       cmd = "pi",
+      key = "<leader>ai",
       resume_args = { "--continue" },
       -- The embedded PTY cannot display the outer terminal's inline image protocol.
       env = { PI_IMAGE_PROTOCOL = "none" },
@@ -37,6 +32,8 @@ M.defaults = {
   -- Set any key (or the whole table) to false to disable it.
   keys = {
     pick = "<leader>aa",
+    resume = "<leader>ar",
+    reopen = "<leader>a.",
     changes = "<leader>al",
     next = "<leader>an",
     prev = "<leader>ap",

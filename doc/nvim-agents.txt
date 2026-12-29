@@ -9,7 +9,7 @@ SETUP                                                      *nvim-agents-setup*
 >lua
     require("nvim-agents").setup({
       agents = {
-        resume = { cmd = "claude --resume", key = "<leader>ar" },
+        resume = { cmd = "claude --resume", key = "<leader>au" },
         aider = false, -- remove a default agent
       },
     })
@@ -30,7 +30,7 @@ agents        Table of name -> agent. An agent has these fields:
                 position  "right", "left", "top", "bottom" or "float"
                 size      fraction of the editor, or columns/rows
 terminal      Default { position = "right", size = 0.4 }.
-keys          pick, changes, next, prev, diff, hide, shrink, grow, fullscreen.
+keys          pick, resume, reopen, changes, next, prev, diff, hide, shrink, grow, fullscreen.
               Inside the terminal, F7 shrinks, F8 grows and F9 toggles full
               editor size. Set a key to false to disable it.
 track         enable, max_file_size, max_untracked, timeout.
@@ -46,6 +46,13 @@ COMMANDS                                                *nvim-agents-commands*
     Launch arguments follow the configured args. Escape spaces with a
     backslash. Examples: :NvimAgents pi --continue
                          :NvimAgents codex resume --last
+
+:NvimAgentsResume                                           *:NvimAgentsResume*
+    Continue a running agent in this directory or resume a saved session.
+    Choose the agent if multiple agents have history. Shortcut: <leader>ar.
+
+:NvimAgentsReopen                                           *:NvimAgentsReopen*
+    Reopen the last running agent terminal. Default shortcut: <leader>a.
 
 :NvimAgentsChanges[!] [name]                              *:NvimAgentsChanges*
     List changes in the |quickfix| window. With !, choose a session, including
