@@ -23,7 +23,12 @@ M.defaults = {
     aider = { cmd = "aider", resume_args = { "--restore-chat-history" } },
     copilot = { cmd = "copilot", resume_args = { "--continue" } },
     cursor = { cmd = "cursor-agent", resume_args = { "resume" } },
-    pi = { cmd = "pi", resume_args = { "--continue" } },
+    pi = {
+      cmd = "pi",
+      resume_args = { "--continue" },
+      -- The embedded PTY cannot display the outer terminal's inline image protocol.
+      env = { PI_IMAGE_PROTOCOL = "none" },
+    },
   },
 
   -- Terminal window; every agent can override these.

@@ -58,6 +58,9 @@ An agent's shortcut launches it, focuses it when it is already open, and hides i
 when it has focus. Hiding does not stop the agent. Each working directory gets
 its own terminal.
 
+In Pi, press `Ctrl-v` to attach an image from the clipboard. The embedded
+terminal shows a text label for the attachment.
+
 | Key          | Command                     | Action                                             |
 | ------------ | --------------------------- | -------------------------------------------------- |
 | `<leader>ac` | `:NvimAgents claude`        | Claude Code                                        |
