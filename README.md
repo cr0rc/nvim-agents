@@ -10,18 +10,17 @@ one key, then go straight to what they changed. Pure Lua, no plugin dependencies
 
 ## Installation
 
-With lazy.nvim, from a local checkout:
+Add this plugin spec to your lazy.nvim configuration.
 
 ```lua
 {
-  dir = "~/Documents/projects/nvim-plugins/nvim-agents",
-  name = "nvim-agents",
+  "cr0rc/nvim-agents",
   event = "VeryLazy",
   opts = {},
 }
 ```
 
-`setup()` must be called; lazy.nvim does so when `opts` is present.
+With `opts = {}`, lazy.nvim calls `setup()` with the default options.
 
 ## Registering agents
 
