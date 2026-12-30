@@ -16,6 +16,7 @@ local MAX_ENDED = 5 -- finished sessions kept so their changes can be reviewed
 ---@field state "starting"|"running"|"ended"
 ---@field started integer
 ---@field buf? integer
+---@field placement? table window configuration saved when hidden
 ---@field job? integer
 ---@field tracker? nvim_agents.Tracker
 
@@ -41,7 +42,30 @@ local function is_float(win)
   return vim.api.nvim_win_get_config(win).relative ~= ""
 end
 
-local function show(session)
+-- winlayout() records the live split direction, including manual window moves.
+local function split_placement(win, node, outer)
+  if node[1] == "leaf" then return end
+  local children = node[2]
+  for i, child in ipairs(children) do
+    if child[1] == "leaf" and child[2] == win then
+      local first = i == 1
+      local sibling = children[first and 2 or i - 1]
+      local anchor = -1
+      if not (outer and (first or i == #children)) then
+        while sibling[1] ~= "leaf" do sibling = sibling[2][1] end
+        anchor = sibling[2]
+      end
+      if node[1] == "row" then
+        return { split = first and "left" or "right", win = anchor, width = vim.api.nvim_win_get_width(win) }
+      end
+      return { split = first and "above" or "below", win = anchor, height = vim.api.nvim_win_get_height(win) }
+    end
+    local placement = split_placement(win, child, false)
+    if placement then return placement end
+  end
+end
+
+local function default_placement(session)
   local position = session.agent.position or config.options.terminal.position
   local size = session.agent.size or config.options.terminal.size
   local function cells(total)
@@ -67,6 +91,16 @@ local function show(session)
     opts =
       { split = position == "top" and "above" or "below", win = -1, height = cells(vim.o.lines) }
   end
+  return opts
+end
+
+local function show(session)
+  local opts = vim.deepcopy(session.placement)
+  if opts and opts.win and opts.win > 0 and (not vim.api.nvim_win_is_valid(opts.win)
+    or vim.api.nvim_win_get_tabpage(opts.win) ~= vim.api.nvim_get_current_tabpage()) then
+    if opts.split then opts.win = -1 else opts = nil end
+  end
+  opts = opts or default_placement(session)
   local win = vim.api.nvim_open_win(session.buf, true, opts)
   for name, value in pairs({
     number = false,
@@ -80,17 +114,22 @@ local function show(session)
   end
 end
 
-local function hide(win)
+local function hide(win, session)
   if not vim.api.nvim_win_is_valid(win) then return end
   local origin = vim.w[win].nvim_agents_origin
   local buf = vim.api.nvim_win_get_buf(win)
+  if session and not origin then
+    local placement = is_float(win) and vim.api.nvim_win_get_config(win)
+      or split_placement(win, vim.fn.winlayout(), true)
+    session.placement = placement
+  end
   if not pcall(vim.api.nvim_win_close, win, true) then
     -- the last window cannot be closed
     vim.wo[win].winfixbuf = false
     vim.api.nvim_win_set_buf(win, vim.api.nvim_create_buf(true, false))
   end
   if origin and vim.api.nvim_win_is_valid(origin) and vim.api.nvim_win_get_buf(origin) == buf then
-    hide(origin)
+    hide(origin, session)
   end
 end
 
@@ -151,8 +190,8 @@ local function resize(session, direction)
       row = math.max(0, math.floor((vim.o.lines - height - 2) / 2)),
     })
   else
-    local position = session.agent.position or config.options.terminal.position
-    if position == "left" or position == "right" then
+    local placement = split_placement(win, vim.fn.winlayout(), true)
+    if placement and placement.width then
       vim.api.nvim_win_set_width(win, adjust(width, vim.o.columns))
     else
       vim.api.nvim_win_set_height(win, adjust(height, vim.o.lines))
@@ -165,7 +204,7 @@ function M.hide_floats()
   for _, session in ipairs(M.sessions) do
     local win = window_of(session)
     if win and is_float(win) then
-      hide(win)
+      hide(win, session)
     end
   end
 end
@@ -312,7 +351,7 @@ local function launch(session)
   if key then
     vim.keymap.set({ "n", "t" }, key, function()
       M.active = session
-      hide(vim.api.nvim_get_current_win())
+      hide(vim.api.nvim_get_current_win(), session)
     end, { buffer = session.buf, desc = "Hide agent" })
   end
   for action, callback in pairs({
@@ -419,7 +458,7 @@ function M.toggle(name, args)
         M.active = session
         local win = window_of(session)
         if win and win == vim.api.nvim_get_current_win() then
-          return hide(win)
+          return hide(win, session)
         end
         return focus(session, win)
       elseif session.buf and vim.api.nvim_buf_is_valid(session.buf) then

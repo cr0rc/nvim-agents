@@ -68,7 +68,7 @@ terminal shows a text label for the attachment.
 | `<leader>ag` | `:NvimAgents gemini`        | Gemini CLI                                         |
 | `<leader>aa` | `:NvimAgents`               | Choose any registered agent                        |
 | `<leader>ar` | `:NvimAgentsResume`         | Continue a running or saved session in this directory |
-| `<leader>a.` | `:NvimAgentsReopen`         | Reopen the last agent terminal                     |
+| `<leader>a.` | `:NvimAgentsReopen`         | Reopen the last agent terminal in its previous position |
 | `<C-q>`      |                             | Hide the agent, from inside its terminal           |
 | `F7` / `F8` |                             | Shrink / grow the focused agent terminal           |
 | `F9`         |                             | Toggle full editor size and restore the previous layout |

@@ -52,7 +52,8 @@ COMMANDS                                                *nvim-agents-commands*
     Choose the agent if multiple agents have history. Shortcut: <leader>ar.
 
 :NvimAgentsReopen                                           *:NvimAgentsReopen*
-    Reopen the last running agent terminal. Default shortcut: <leader>a.
+    Reopen the last running agent terminal in its previous position.
+    Default shortcut: <leader>a.
 
 :NvimAgentsChanges[!] [name]                              *:NvimAgentsChanges*
     List changes in the |quickfix| window. With !, choose a session, including
